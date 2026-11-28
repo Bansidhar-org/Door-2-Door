@@ -79,6 +79,7 @@ function routeMetrics(route, travelDay, departure) {
       ? { ...middayReport.outbound, walk: null, wait: null, ride: null, provenance: "Rider example" }
       : { fare: null, total: null, walk: null, wait: null, ride: null, provenance: "Midday example only" };
   }
+  if (!route.sample) return {fare:null, walk:null, wait:null, ride:null, total:null, provenance:"Route only · fare and time unmeasured"};
   const { fare, walk } = route.sample;
   const ride = route.sample.ride[travelDay][departure];
   const wait = route.sample.wait.map(minutes => minutes + sampleWaitAdjustment[travelDay][departure]);
@@ -93,7 +94,7 @@ function rankRoutes(config) {
     const { fare, total, walk } = metrics;
     const transfers = route.legs.filter(leg => leg.mode !== "walk").length - 1;
     const issues = [];
-    if (!fare) issues.push("Midday example only");
+    if (!fare) issues.push(route.id === middayRoute.id ? "Midday example only" : "Fare unmeasured");
     else if (fare[0] > cap) issues.push("Over fare cap");
     else if (fare[1] > cap) issues.push("Fare may exceed cap");
 
@@ -264,7 +265,7 @@ function renderBreakdown(route) {
   ];
   const summary = route.total
     ? route.provenance + " · " + durationText(route.total) + " door to door"
-    : "Midday example available";
+    : route.provenance;
   el("breakdown").innerHTML = `<div class="row breakdown-heading">
     <strong>${summary}</strong><a href="#route-details">Route steps ↓</a>
   </div><div class="metric-layout">
@@ -492,4 +493,10 @@ el("close-phone").addEventListener("click", () => setPhonePreview(false));
 renderAfternoon();
 syncMobileView();
 updateDay();
-initAssistant(() => comparison);
+function selectGuideRoute(id, comfort) {
+  if (comfort !== undefined) comfortLevel = comfort;
+  selected = id;
+  update();
+}
+const answerTripQuestion = createTripGuide(() => comparison, selectGuideRoute);
+initAssistant(answerTripQuestion);

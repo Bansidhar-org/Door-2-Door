@@ -13,6 +13,7 @@
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin="anonymous" defer></script>
 <script src="route-data.js" defer></script>
 <script src="route-map.js" defer></script>
+<script src="trip-guide.js" defer></script>
 <script src="route-assistant.js" defer></script>
 <script src="app.js" defer></script>
 <script src="voice.js" defer></script>
@@ -46,12 +47,12 @@
 </section>
 <section class="panel voice-panel" data-mobile-view="planner" aria-labelledby="voice-title">
 <h2 id="voice-title">Ask for your next step</h2>
-<p>Try “Take me to Phoenix”, “Which bus?”, “Next step” or “Take me home”.</p>
+<p>Ask in your own words. Try “Which metro do I board in BTM?” Then ask “Where do I change?” or “How much will the trip cost?”</p>
 <button id="speak" class="primary-action" type="button">Tap to speak</button>
 <button id="quiet" class="secondary-action" type="button">Stop</button>
 <span id="voice-status" role="status"></span>
 <form id="voice-form"><label for="command">Your words</label><input id="command" autocomplete="off" placeholder="Take me to Phoenix"><button class="secondary-action">Ask</button></form>
-<p id="spoken" aria-live="polite"></p><a id="voice-map" class="text-action" target="_blank" rel="noopener" hidden>Open this step in Maps</a>
+<p id="spoken" aria-live="polite"></p><div id="voice-actions" class="message-links"></div>
 </section>
 <section class="quick-guide" aria-labelledby="quick-title" data-mobile-view="planner">
   <div class="quick-pick">

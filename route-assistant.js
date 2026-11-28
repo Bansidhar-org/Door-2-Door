@@ -3,16 +3,17 @@
 function routeNamedIn(question, options) {
   const byId = id => options.find(route => route.id === id);
   if (/silk board feeder|\bv\s*[- ]?mf[- ]?1c\b|\bfeeder\b/.test(question)) return byId("bus-metro");
-  if (/metro.{0,12}(?:cab|taxi)|short cab|last mile cab|rail.{0,12}cab|yellow line|green line|majestic|rv road/.test(question)) return byId("metro-cab");
+  if (/metro.{0,12}(?:cab|taxi)|short cab|last mile cab|rail.{0,12}cab/.test(question)) return byId("metro-cab");
+  if (/metro only|only (?:by )?metro|metro.{0,9}walk|all metro/.test(question)) return byId("metro-walk");
   if (/cab.?only|direct cab|cab end to end|\buber\b|\bola\b|\brapido\b|namma yatri|\bcab\b/.test(question)) return byId("cab");
   if (/bus.?only|only (?:the )?bus|direct bus/.test(question)) return byId("bus");
   if (/500\s*-?\s*[al]\b|afternoon (?:trip|example)|midday (?:trip|example)|ba[iy]+appanahalli/.test(question)) return byId(middayRoute.id);
   return null;
 }
 
-function routeAnswer(rawQuestion, context) {
+function routeAnswer(rawQuestion, context, returning = false) {
   const q = rawQuestion.toLowerCase().replace(/[‐‑–—]/g, "-").trim();
-  const returnTrip = /\b(return(?:ing)?|back home|going back|come back|round trip)\b/.test(q);
+  const returnTrip = returning || /\b(return(?:ing)?|back home|going back|come back|round trip)\b/.test(q);
   const departure = /\b(morning|8 am)\b/.test(q) ? "morning"
     : /\b(midday|afternoon|noon)\b/.test(q) ? "midday"
     : /\b(evening|night)\b/.test(q) ? "evening" : context.config.departure;
@@ -27,7 +28,7 @@ function routeAnswer(rawQuestion, context) {
   const wantsRail = /metro|train|platform|purple|yellow|green/.test(q);
   const wantsBus = /\bbus\b|500\s*-?\s*[al]\b|mf[- ]?1c/.test(q);
   const wantsFare = /\b(fare|cost|price|rupees|expensive)\b|how much(?! time)|₹/.test(q);
-  const wantsTime = /how long|\b(time|arrival|minutes?|mins|when|wait(?:ing)?)\b/.test(q);
+  const wantsTime = /duration|how long|\b(time|arrival|minutes?|mins|when|wait(?:ing)?)\b/.test(q);
   const wantsTicket = /\b(ticket|tickets|book|booking|qr)\b/.test(q);
   const wantsWalk = /walk|exit|entrance|gate|last mile|from the metro/.test(q);
   const wantsComparison = /why|pros|constraints?|trade.?off|compare|which (?:option|route)|best|cheap|fastest|shortest|comfort|crowd|seat/.test(q);
@@ -39,7 +40,7 @@ function routeAnswer(rawQuestion, context) {
   const namesSingayyanapalya = /sing[a-z ]{0,13}pal(?:ya|lya|lia)/.test(q);
 
   if (/whats\s*app|\bwp\b/.test(q)) {
-    const relevantRail = metroPair(route);
+    const relevantRail = metroPair(returnTrip ? middayRoute : route);
     const pair = /kr\s*pura|krishnarajapura/.test(q) && !returnTrip
       ? metroPair(middayRoute) : relevantRail || metroPair(middayRoute);
     if (returnTrip) pair.reverse();
@@ -49,11 +50,11 @@ function routeAnswer(rawQuestion, context) {
       [["Open Namma Metro WhatsApp", metroWhatsApp], ["Official ticketing info", "https://english.bmrc.co.in/tickets/"]]);
   }
 
-  if (namesMall && (namesSingayyanapalya || /which exit|mall entrance/.test(q)) && wantsWalk) {
+  if (!returnTrip && namesMall && (namesSingayyanapalya || /which exit|mall entrance/.test(q)) && wantsWalk) {
     return answer(walkToMall.detail, [["Walk to Phoenix Marketcity in Google Maps", legDirections(walkToMall)]]);
   }
-  if (/entire trip|full trip|whole trip/.test(q)) {
-    return answer(route.name + "\n\n" + route.legs.map((leg, index) =>
+  if (!wantsTime && !wantsFare && /entire trip|full trip|whole trip/.test(q)) {
+    return answer((returnTrip ? "Return to BTM 3rd Cross" : route.name) + "\n\n" + (returnTrip ? middayRoute.returnLegs : route.legs).map((leg, index) =>
       (index + 1) + ". " + leg.label + ". " + leg.detail).join("\n\n"),
       [["View route steps and maps", "#route-details"]]);
   }
@@ -107,14 +108,18 @@ function routeAnswer(rawQuestion, context) {
   const busLegs = itinerary.filter(leg => leg.mode === "bus");
   const pair = trainLegs.length ? [trainLegs[0].from, trainLegs.at(-1).to] : null;
 
-  if (wantsTicket || (wantsRail && wantsFare)) {
+  if (wantsTicket && wantsBus && !wantsRail && !/cab/.test(q)) {
+    return answer("For the BMTC leg, confirm the bus number and destination with the conductor and ask for a ticket to your stop.", [sources.liveBus]);
+  }
+
+  if (wantsTicket || (wantsRail && wantsFare && !/whole|total|trip|journey/.test(q))) {
     if (/cab|uber|ola|rapido|taxi/.test(q)) {
       return answer("Choose the ride in the booking section, then open a provider to check its fare. The provider handles booking.",
         [["Cab providers", "#bookings"]]);
     }
     const ticketPair = pair || metroPair(middayRoute);
     const introduction = pair ? "Metro ticket" : "Afternoon example metro ticket";
-    const fare = hasShortMetroFare(ticketPair) ? " The fare guide lists ₹10 per person for this pair." : "";
+    const fare = hasShortMetroFare(ticketPair) ? " The demo fare guide lists ₹10 per person for this pair. Confirm the current fare before paying." : " Check the current fare for this station pair when buying the ticket.";
     return answer(introduction + " from " + stopName(ticketPair[0]) + " to " + stopName(ticketPair[1]) + "." + fare
       + " On Android, select the metro result in Google Maps, tap Book, and confirm quantity and your phone number.",
       [["Open metro trip", metroDirections(ticketPair)], sources.mapsTicket]);
@@ -134,6 +139,15 @@ function routeAnswer(rawQuestion, context) {
       [["Compare route options", "#planner"]]);
   }
 
+  if (wantsWalk && /how (?:far|long|much)|distanc|meters?|metres?|minutes?/.test(q)) {
+    if (/last|mall|singayyanapalya/.test(q)) {
+      return answer("Open walking directions from Singayyanapalya Metro to Phoenix Marketcity for the distance and time to your chosen entrance.",
+        [["See the walk in Maps", legDirections(walkToMall)]]);
+    }
+    return answer(route.walk != null ? route.name + " includes about " + route.walk + " minutes of walking in the demo."
+      : "The rider example has no measured walking time. Check each walking leg in Maps.",
+      itinerary.filter(leg => leg.mode === "walk").map(leg => [leg.label, legDirections(leg)]));
+  }
   if (wantsWalk) {
     const walkingLegs = itinerary.filter(leg => leg.mode === "walk");
     if (walkingLegs.length) {
@@ -179,10 +193,10 @@ function routeAnswer(rawQuestion, context) {
     return answer(text, requestedLegs.map(leg => [leg.label, legDirections(leg)]));
   }
 
-  return answer("I can help with BTM 3rd Cross ↔ Phoenix Marketcity. Ask which bus to take, where to change trains, how to walk to the entrance, or how the evening return compares.");
+  return {text: "I couldn’t match that question to a detail in this pilot. Which part of the BTM–Phoenix trip are you asking about?", links: [], choices: ["Which metro from BTM?", "Which bus from BTM?", "Walk from Singayyanapalya Metro to the mall", "How much is the return trip?"]};
 }
 
-function initAssistant(getContext) {
+function initAssistant(answerTrip) {
   const form = document.getElementById("chat-form");
   const input = document.getElementById("chat-question");
   const log = document.getElementById("transcript");
@@ -196,31 +210,10 @@ function initAssistant(getContext) {
     copy.textContent = text;
     message.append(name, copy);
 
-    if (links.length) {
+    if (links.length || choices.length) {
       const actions = document.createElement("div");
       actions.className = "message-links";
-      links.forEach(([label, href]) => {
-        const link = document.createElement("a");
-        link.textContent = label;
-        link.href = href;
-        if (href.startsWith("https:")) {
-          link.target = "_blank";
-          link.rel = "noopener";
-        }
-        actions.append(link);
-      });
-      message.append(actions);
-    }
-    if (choices.length) {
-      const actions = document.createElement("div");
-      actions.className = "question-suggestions";
-      choices.forEach(choice => {
-        const button = document.createElement("button");
-        button.type = "button";
-        button.textContent = choice;
-        button.addEventListener("click", () => ask(choice));
-        actions.append(button);
-      });
+      guideLinks(actions, {links, choices}, ask);
       message.append(actions);
     }
     log.append(message);
@@ -229,7 +222,7 @@ function initAssistant(getContext) {
 
   function ask(question) {
     addMessage("question", question);
-    const result = routeAnswer(question, getContext());
+    const result = answerTrip(question);
     addMessage("answer", result.text, result.links, result.choices);
   }
 

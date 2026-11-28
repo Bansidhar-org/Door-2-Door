@@ -18,3 +18,5 @@ Tap **Tap to speak**, allow the microphone, and say “Take me to Phoenix”. Sa
 Speech input uses your browser's recognition service and may require internet access. Spoken replies use device text-to-speech. Browser, language, microphone permission, and device support vary. If voice is unavailable, type the same commands into **Your words**. The voice demo uses English (India).
 
 Route comparisons include clearly labelled sample times and fares. The midday rider example and evening return are historical examples. Open Maps or an operator to check directions, service, prices and bookings. The map uses Leaflet and OpenStreetMap. No booking or payment is made by this prototype.
+
+Ask “From BTM which metro do I pick?” to start at BTM Layout Metro. Follow up with “Where do I change?” or “Next step”. Ask “Which metro after the bus?” for the KR Puram boarding point. The voice box and route chat share the trip and your place in it. The guide uses local route data and works without an AI API key.

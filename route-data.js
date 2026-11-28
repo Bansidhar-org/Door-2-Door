@@ -23,6 +23,7 @@ const mapPoints = {
   btmBus: { name: "BTM Layout 16th Main", ll: [12.916382, 77.609635] },
   btmMetro: { name: "BTM Layout Metro", ll: [12.916551, 77.608807] },
   krBus: { name: "KR Pura Railway Station bus stop", ll: [12.99998, 77.67654] },
+  krBusReturn: { name: "KR Pura Railway Station bus stop towards Marathahalli", ll: null },
   ringRoad: { name: "Mahadevapura Ring Road", ll: [12.988887, 77.688775] },
   silkBoard: { name: "Central Silk Board bus stop", ll: [12.91756, 77.62379] },
   krPuram: { name: "Krishnarajapura (KR Puram) Metro", ll: [12.9999, 77.6779] },
@@ -177,6 +178,21 @@ const routes = [
     sources: ["cab"]
   }
 ];
+
+const metroCabLegs = routes.find(route => route.id === "metro-cab").legs;
+routes.push({
+  id: "metro-walk",
+  name: "Metro from BTM + walk",
+  service: "BTM Layout → RV Road → Majestic → Singayyanapalya → walk",
+  benefit: "Start by metro in BTM and finish on foot from Singayyanapalya.",
+  constraint: "Change trains twice and allow time to walk at both ends.",
+  legs: [
+    ...metroCabLegs.slice(0, 3),
+    {...metroCabLegs[3], to:"singayyanapalya", detail:"Change at Majestic. Take the Purple Line towards Whitefield (Kadugodi) and get off at Singayyanapalya for the mall."},
+    walkToMall
+  ],
+  sources: ["metro", "metroTimes", "mallExit"]
+});
 
 const legStyles = {
   walk: { label: "Walk", color: "#63766f", travelMode: "walking" },

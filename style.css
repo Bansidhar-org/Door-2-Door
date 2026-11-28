@@ -919,4 +919,4 @@
 #voice-status { display: inline-block; font-size: 13px; }
 #voice-form { display:flex; flex-wrap:wrap; gap:8px; margin:12px 0; align-items:center; }
 #voice-form input { min-width:0; flex:1; padding:10px; border:1px solid var(--line); border-radius:8px; }
-#voice-map[hidden] { display:none; }
+#spoken { white-space: pre-line; }
