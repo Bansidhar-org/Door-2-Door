@@ -1,0 +1,214 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<meta name="description" content="Compare door-to-door travel options in the Bengaluru mobility pilot.">
+<title>Door 2 Door</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@600;700;800&display=swap">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="anonymous">
+<link rel="stylesheet" href="style.css">
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin="anonymous" defer></script>
+<script src="route-data.js" defer></script>
+<script src="route-map.js" defer></script>
+<script src="route-assistant.js" defer></script>
+<script src="app.js" defer></script>
+<script src="voice.js" defer></script>
+</head>
+<body>
+<div class="phone-toolbar" id="phone-toolbar" hidden>
+  <span>Mobile view · 390 px</span>
+  <button class="secondary-action" type="button" id="close-phone">Back to desktop</button>
+</div>
+<div class="site-shell" id="site-shell">
+<header>
+  <div class="wrap top">
+    <button class="mobile-menu-button" id="mobile-menu-button" type="button" aria-expanded="false" aria-controls="site-navigation" aria-label="Open navigation">
+      <span class="menu-bars" aria-hidden="true"></span>
+    </button>
+    <a class="brand" href="#planner"><span class="logo" aria-hidden="true"><span class="logo-path"></span></span> Door 2 Door <small>BENGALURU</small></a>
+    <nav id="site-navigation" aria-label="Dashboard">
+      <a href="#planner" data-view-link>Trip planner</a>
+      <a href="#route-options" class="mobile-nav-link" data-view-link>Route options &amp; map</a>
+      <a href="#route-details" class="mobile-nav-link" data-view-link>Route steps</a>
+      <a href="#bookings" data-view-link>Tickets &amp; cabs</a>
+      <a href="#ask" data-view-link>Route assistant</a>
+    </nav>
+    <span class="tag">BTM → Phoenix pilot</span>
+  </div>
+</header>
+<main class="wrap">
+<section class="intro" id="planner" data-mobile-view="planner">
+<div><div class="eyebrow"><span></span> BENGALURU MOBILITY PILOT</div><h1>Plan the whole trip<span>.</span></h1><p>Compare the walk, the wait and the ride, from your street to your destination.</p></div>
+<div class="intro-tools"><button class="secondary-action" type="button" id="open-phone" aria-controls="site-shell">Mobile view</button><div class="toggle" role="group" aria-label="Travel day"><button data-day="weekday" aria-pressed="true">Weekday</button><button data-day="weekend" aria-pressed="false">Weekend</button></div></div>
+</section>
+<section class="panel voice-panel" data-mobile-view="planner" aria-labelledby="voice-title">
+<h2 id="voice-title">Ask for your next step</h2>
+<p>Try “Take me to Phoenix”, “Which bus?”, “Next step” or “Take me home”.</p>
+<button id="speak" class="primary-action" type="button">Tap to speak</button>
+<button id="quiet" class="secondary-action" type="button">Stop</button>
+<span id="voice-status" role="status"></span>
+<form id="voice-form"><label for="command">Your words</label><input id="command" autocomplete="off" placeholder="Take me to Phoenix"><button class="secondary-action">Ask</button></form>
+<p id="spoken" aria-live="polite"></p><a id="voice-map" class="text-action" target="_blank" rel="noopener" hidden>Open this step in Maps</a>
+</section>
+<section class="quick-guide" aria-labelledby="quick-title" data-mobile-view="planner">
+  <div class="quick-pick">
+    <h2 id="quick-title">Best fit</h2>
+    <div id="quick-result" aria-live="polite">
+      <strong id="quick-route"></strong>
+      <p id="quick-metrics"></p>
+    </div>
+    <a id="quick-steps" href="#route-details">View steps <span aria-hidden="true">↓</span></a>
+  </div>
+  <div class="quick-controls">
+    <div class="stepper-field">
+      <span id="quick-comfort-label">Comfort</span>
+      <div class="stepper" role="group" aria-labelledby="quick-comfort-label">
+        <button type="button" id="comfort-down" aria-label="Decrease comfort preference">−</button>
+        <output id="quick-comfort" aria-live="polite"></output>
+        <button type="button" id="comfort-up" aria-label="Increase comfort preference">+</button>
+      </div>
+    </div>
+  </div>
+</section>
+<div class="dashboard">
+<section class="panel trip" aria-label="Trip preferences" data-mobile-view="planner">
+<h2>Your trip</h2>
+<div class="endpoints"><div><span class="endpoint start"></span><small>STARTING POINT</small><strong>BTM 3rd Cross</strong><span class="pin-detail">Kuvempu Nagar, BTM 2nd Stage</span></div><div><span class="endpoint finish"></span><small>DESTINATION</small><strong>Phoenix Marketcity</strong><span class="pin-detail">Whitefield Main Road</span></div></div>
+<p class="pin-note">Adjust the pilot pins in Maps for your exact pickup and entrance.</p>
+<label class="field" for="time">Departure window</label>
+<select id="time">
+  <option value="morning">Morning · 8–10 am</option>
+  <option value="midday" selected>Midday · 12–2 pm</option>
+  <option value="evening">Evening · 6–8 pm</option>
+</select>
+<div class="row field"><label for="budget">Fare cap</label><output id="budget-value" for="budget">₹250</output></div>
+<input id="budget" type="range" min="0" max="650" step="10" value="250">
+<div class="row range-labels"><span>₹0</span><span>₹650</span></div>
+<label class="field" for="priority">Prioritize</label><select id="priority"><option value="balanced">Balance fare and comfort</option><option value="time">Shortest journey</option><option value="cost">Lowest fare</option><option value="comfort">Less walking and fewer transfers</option></select>
+<label class="field" for="walk">Maximum walking</label><select id="walk"><option value="99">Any walking time</option><option value="15">15 minutes</option><option value="8">8 minutes</option><option value="3">3 minutes</option></select>
+<a class="primary-action mobile-view-action" href="#route-options">Compare route options</a>
+</section>
+<section class="panel overview" id="route-options" aria-labelledby="map-title" data-mobile-view="route-options">
+<div class="row overview-title">
+  <div><h2 id="map-title">Journey overview</h2><p>Pan or zoom to see boarding stops and transfers.</p></div>
+</div>
+<div class="map">
+  <div id="route-map" role="region" aria-label="Map of route stops"></div>
+  <p id="map-status" class="map-status" role="status">Loading map…</p>
+  <a class="map-launch" id="map-launch" target="_blank" rel="noopener"></a>
+</div>
+<div class="map-bottom" id="breakdown" aria-live="polite"></div>
+</section>
+<section class="panel choices" aria-labelledby="options-title" data-mobile-view="route-options">
+<div class="row"><h2 id="options-title">Route options</h2><span class="map-tag" id="option-count"></span></div>
+<p class="sample">Compare the rider’s midday example with demo times and fares for the other options.</p>
+<div id="options" class="options"></div>
+<p id="route-note" aria-live="polite"></p>
+<a class="primary-action mobile-view-action" href="#route-details">View selected route steps</a>
+</section>
+</div>
+<section class="panel afternoon" id="afternoon" aria-labelledby="afternoon-title" data-mobile-view="route-details">
+  <div class="row afternoon-title">
+    <div><h2 id="afternoon-title">Afternoon trip to Phoenix Marketcity</h2><p>Rider example · 500-A or 500-L, then the Purple Line</p></div>
+    <button class="secondary-action" id="use-afternoon" type="button">Show this route</button>
+  </div>
+  <div class="report-grid" id="report-grid"></div>
+  <p class="report-note">The rider described the midday trip as reasonably comfortable. The bus leg can make the evening return longer.</p>
+  <details class="return-details">
+    <summary>Evening return steps</summary>
+    <ol class="route-steps" id="return-steps"></ol>
+    <a id="afternoon-return-ticket" class="text-action" target="_blank" rel="noopener">Open return metro trip <span class="arrow-icon" aria-hidden="true"></span></a>
+  </details>
+</section>
+<section class="panel itinerary" id="route-details" aria-labelledby="itinerary-title" data-mobile-view="route-details">
+  <h2 id="itinerary-title">Route steps</h2>
+  <p id="itinerary-summary"></p>
+  <div class="itinerary-layout">
+    <div>
+      <ol class="route-steps" id="route-steps"></ol>
+      <div id="route-crossing" class="crossing-note" hidden></div>
+      <div class="itinerary-footer">
+        <p id="itinerary-note"></p>
+        <ul id="route-sources" class="route-sources" aria-label="Route references"></ul>
+      </div>
+    </div>
+    <aside class="route-explanation" aria-labelledby="explanation-title">
+      <h3 id="explanation-title">Why choose this route?</h3>
+      <p id="explanation-result" aria-live="polite"></p>
+      <dl>
+        <dt>Pros</dt><dd id="explanation-benefit"></dd>
+        <dt>Constraints</dt><dd id="explanation-constraint"></dd>
+        <dt>Fit with your preferences</dt><dd id="explanation-fit"></dd>
+      </dl>
+    </aside>
+  </div>
+</section>
+<section class="bookings" id="bookings" aria-label="Tickets and cab quotes" data-mobile-view="bookings">
+  <article class="panel booking-card" aria-labelledby="rail-title">
+    <h2 id="rail-title">Metro tickets</h2>
+    <p class="booking-context" id="ticket-context"></p>
+    <div class="toggle ticket-toggle" role="group" aria-label="Metro ticket direction">
+      <button type="button" data-ticket="outbound" aria-pressed="true">Outbound</button>
+      <button type="button" data-ticket="return" aria-pressed="false">Return</button>
+    </div>
+    <div class="booking-pair" id="ticket-pair" aria-live="polite"></div>
+    <p id="ticket-fare" class="booking-help"></p>
+    <a class="primary-action" id="metro-ticket" target="_blank" rel="noopener">Open metro trip in Maps <span class="arrow-icon" aria-hidden="true"></span></a>
+    <p class="booking-help">In Google Maps on Android, choose the metro result and tap <strong>Book</strong>. Confirm the stations, ticket quantity, and phone number for the QR code.</p>
+    <div class="booking-links">
+      <a href="https://support.google.com/maps/answer/15179212?co=GENIE.Platform%3DAndroid&amp;hl=en" target="_blank" rel="noopener">Booking instructions</a>
+    </div>
+    <div id="ticket-crossing" class="crossing-note" hidden></div>
+    <details class="whatsapp-booking" id="whatsapp-tickets" open>
+      <summary>Book on Namma Metro WhatsApp</summary>
+      <ol>
+        <li>Open the chat and send <strong>Hi</strong>.</li>
+        <li>Choose <strong>QR Tickets</strong>, then <strong>Buy Ticket</strong>.</li>
+        <li>Select <strong id="whatsapp-pair"></strong> in that order.</li>
+        <li>Choose the passenger count if prompted, review the fare and pay.</li>
+        <li>Open the QR ticket from the chat and scan it at the station gates.</li>
+      </ol>
+      <div class="booking-links">
+        <a id="metro-whatsapp" target="_blank" rel="noopener">Open Namma Metro WhatsApp <span class="arrow-icon" aria-hidden="true"></span></a>
+        <a href="https://english.bmrc.co.in/tickets/" target="_blank" rel="noopener">Official ticketing info</a>
+      </div>
+    </details>
+  </article>
+  <article class="panel booking-card" aria-labelledby="cab-title">
+    <h2 id="cab-title">Cab quotes &amp; booking</h2>
+    <label class="field" for="cab-trip">Compare this ride</label>
+    <select id="cab-trip">
+      <option value="full">BTM 3rd Cross to Phoenix Marketcity</option>
+      <option value="short">KR Puram Metro to Phoenix Marketcity</option>
+      <option value="return">Phoenix Marketcity to BTM 3rd Cross</option>
+    </select>
+    <p class="booking-help">Open a provider to see its current price and pickup time. Compare the same vehicle category.</p>
+    <div id="cab-crossing" class="crossing-note" hidden></div>
+    <div class="providers" id="cab-providers"></div>
+    <p class="booking-help">Check the pickup and drop-off pins in the provider before booking.</p>
+  </article>
+</section>
+<section class="panel assistant" id="ask" aria-labelledby="assistant-title" data-mobile-view="ask">
+  <div class="row assistant-title">
+    <div><h2 id="assistant-title">Ask the route assistant</h2><p id="assistant-context"></p></div>
+  </div>
+  <div class="question-suggestions" aria-label="Suggested questions">
+    <button type="button" data-question="Which bus should I take?">Which bus should I take?</button>
+    <button type="button" data-question="Where do I board the metro?">Where do I board the metro?</button>
+    <button type="button" data-question="How do I get to Phoenix Marketcity?">How do I get to the mall?</button>
+    <button type="button" data-question="How long is the evening return?">How long is the return?</button>
+  </div>
+  <div class="transcript" id="transcript" role="log" aria-label="Route assistant conversation"></div>
+  <form class="chat-form" id="chat-form">
+    <label class="visually-hidden" for="chat-question">Ask about this route</label>
+    <input type="text" id="chat-question" placeholder="Ask about buses, stations, fares or transfers" maxlength="280" autocomplete="off" required>
+    <button class="primary-action" type="submit">Ask</button>
+  </form>
+</section>
+
+</main>
+</div>
+</body></html>
