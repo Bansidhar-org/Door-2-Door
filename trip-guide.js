@@ -71,9 +71,14 @@ function createTripGuide(getContext, chooseRoute) {
     const specific = routeNamedIn(q, routes);
     const basicBus = bus && btm && !specific;
     let nextId;
-    if (back) { returning = true; nextId = middayRoute.id; }
+    if (back) {
+      returning = true;
+      nextId = (specific?.id === "cab" || (!specific && routeId === "cab" && !rail && !bus)) ? "cab" : middayRoute.id;
+    }
     else if (high || reset || fromBTM || fromRailTransfer || specific || afterBus || basicBus || /from btm/.test(q)) {
-      returning = false;
+      const keepsCabDirection = returning && routeId === "cab" && specific?.id === "cab"
+        && !high && !reset && !/from btm|to (?:the )?(?:phoenix|mall)|outbound/.test(q);
+      returning = keepsCabDirection;
       if (high) nextId = "cab";
       else if (reset) nextId = middayRoute.id;
       else if (specific) nextId = specific.id;
@@ -86,7 +91,10 @@ function createTripGuide(getContext, chooseRoute) {
       context = getContext();
       routeId = context.route.id;
     }
-    const legs = returning ? middayRoute.returnLegs : context.route.legs;
+    const directCab = routeId === "cab";
+    const legs = returning && directCab
+      ? [{mode:"cab", from:"mall", to:"start", label:"Take a cab back to BTM 3rd Cross", detail:"Confirm the pickup at Phoenix Marketcity and the drop-off at BTM 3rd Cross."}]
+      : returning ? middayRoute.returnLegs : context.route.legs;
     if (back || reset || high) step = 0;
     const indices = legs.map((_, i) => i);
     const railSteps = indices.filter(i => legStyles[legs[i].mode].rail);
@@ -102,7 +110,8 @@ function createTripGuide(getContext, chooseRoute) {
       const pattern = tripWords(part);
       const next = /^(?:and )?(?:then|and then|next(?: step)?|continue|what(?:s| is)? next|what (?:do i do |comes )?(?:next|after (?:this|that))|after that)(?: please)?$/.test(pattern);
       const previous = /^(?:previous(?: step)?|go back one)$/.test(pattern);
-      if (next || previous || reset || high || /^(?:take me home|return trip|go back to btm|head home|current step|where am i in the trip)$/.test(pattern)) {
+      if (high) return cabPriceAnswer(context.route, false);
+      if (next || previous || reset || /^(?:take me home|return trip|go back to btm|head home|current step|where am i in the trip)$/.test(pattern)) {
         const i = Math.min(legs.length - 1, Math.max(0, step + (next ? 1 : previous ? -1 : 0)));
         return legReply(i, "Step " + (i + 1) + " of " + legs.length + ". ");
       }

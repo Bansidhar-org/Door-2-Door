@@ -3,12 +3,31 @@
 function routeNamedIn(question, options) {
   const byId = id => options.find(route => route.id === id);
   if (/silk board feeder|\bv\s*[- ]?mf[- ]?1c\b|\bfeeder\b/.test(question)) return byId("bus-metro");
-  if (/metro.{0,12}(?:cab|taxi)|short cab|last mile cab|rail.{0,12}cab/.test(question)) return byId("metro-cab");
+  if (/metro.{0,12}(?:cab|taxi)|short (?:cab|taxi)|last mile (?:cab|taxi)|(?:cab|taxi) from kr puram|kr puram to (?:the )?(?:mall|phoenix).{0,20}(?:cab|taxi)|rail.{0,12}cab/.test(question)) return byId("metro-cab");
   if (/metro only|only (?:by )?metro|metro.{0,9}walk|all metro/.test(question)) return byId("metro-walk");
-  if (/cab.?only|direct cab|cab end to end|\buber\b|\bola\b|\brapido\b|namma yatri|\bcab\b/.test(question)) return byId("cab");
+  if (/cab.?only|direct cab|cab end to end|\buber\b|\bola\b|\brapido\b|namma yatri|\b(?:cabs?|taxis?)\b|high comfort/.test(question)) return byId("cab");
   if (/bus.?only|only (?:the )?bus|direct bus/.test(question)) return byId("bus");
   if (/500\s*-?\s*[al]\b|afternoon (?:trip|example)|midday (?:trip|example)|ba[iy]+appanahalli/.test(question)) return byId(middayRoute.id);
   return null;
+}
+
+function cabPriceAnswer(route, returning, shortRide = false, includeTime = false) {
+  const from = shortRide ? "krPuram" : returning ? "mall" : "start";
+  const to = returning && !shortRide ? "start" : "mall";
+  const trip = mapPoints[from].name + " to " + mapPoints[to].name;
+  let text;
+  if (shortRide) {
+    text = "For the cab leg from " + trip + ", check the app for a quote. The demo has no separate fare for that short ride.";
+  } else if (returning) {
+    text = "For a direct cab from " + trip + ", check a return quote in the app. The demo’s " + fareText(route.fare) + " range covers the outbound ride only.";
+  } else {
+    text = "A direct cab from " + trip + " has a demo estimate of " + fareText(route.fare) + " one way for the whole car.";
+  }
+  if (includeTime && !returning && !shortRide && route.total) text += " The demo travel time is " + durationText(route.total) + ".";
+  return {
+    text: text + " Open a provider to check its current cab fare before booking.",
+    links: cabProviders(from, to).map(([name, , , url]) => ["Open " + name, url])
+  };
 }
 
 function routeAnswer(rawQuestion, context, returning = false) {
@@ -27,7 +46,7 @@ function routeAnswer(rawQuestion, context, returning = false) {
   const route = namedRoute || options.find(option => option.id === context.route.id);
   const wantsRail = /metro|train|platform|purple|yellow|green/.test(q);
   const wantsBus = /\bbus\b|500\s*-?\s*[al]\b|mf[- ]?1c/.test(q);
-  const wantsFare = /\b(fare|cost|price|rupees|expensive)\b|how much(?! time)|₹/.test(q);
+  const wantsFare = /\b(fares?|costs?|prices?|pricings?|charges?|rates?|quotes?|estimate|rupees?|expensive)\b|how much(?! time)|₹/.test(q);
   const wantsTime = /duration|how long|\b(time|arrival|minutes?|mins|when|wait(?:ing)?)\b/.test(q);
   const wantsTicket = /\b(ticket|tickets|book|booking|qr)\b/.test(q);
   const wantsWalk = /walk|exit|entrance|gate|last mile|from the metro/.test(q);
@@ -38,6 +57,11 @@ function routeAnswer(rawQuestion, context, returning = false) {
   const fromSingayyanapalya = "Walk from Singayyanapalya Metro to the mall";
   const namesMall = /phoenix|\bmall\b/.test(q);
   const namesSingayyanapalya = /sing[a-z ]{0,13}pal(?:ya|lya|lia)/.test(q);
+
+  const shortCab = route.id === "metro-cab" && /(?:short|last mile) (?:cab|taxi)|(?:cab|taxi) from kr puram|kr puram to (?:the )?(?:mall|phoenix)/.test(q);
+  if ((route.id === "cab" || shortCab) && (wantsFare || wantsTicket || /live|right now|per (?:car|person)|both ways|round trip|cheapest|surge/.test(q)) && !wantsBus) {
+    return cabPriceAnswer(route, returnTrip, shortCab, wantsTime);
+  }
 
   if (/whats\s*app|\bwp\b/.test(q)) {
     const relevantRail = metroPair(returnTrip ? middayRoute : route);
@@ -192,6 +216,8 @@ function routeAnswer(rawQuestion, context, returning = false) {
     const text = requestedLegs.map(leg => leg.label + "\n" + leg.detail).join("\n\n");
     return answer(text, requestedLegs.map(leg => [leg.label, legDirections(leg)]));
   }
+
+  if (namedRoute?.id === "cab") return cabPriceAnswer(route, returnTrip);
 
   return {text: "I couldn’t match that question to a detail in this pilot. Which part of the BTM–Phoenix trip are you asking about?", links: [], choices: ["Which metro from BTM?", "Which bus from BTM?", "Walk from Singayyanapalya Metro to the mall", "How much is the return trip?"]};
 }

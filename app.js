@@ -147,6 +147,29 @@ function renderedSteps(legs) {
   }).join("");
 }
 
+function uberLink(from, to) {
+  const location = key => ({
+    latitude: mapPoints[key].ll[0],
+    longitude: mapPoints[key].ll[1],
+    addressLine1: mapPoints[key].name,
+    addressLine2: "Bengaluru, Karnataka"
+  });
+  const params = new URLSearchParams({
+    pickup: JSON.stringify(location(from)),
+    "drop[0]": JSON.stringify(location(to))
+  });
+  return "https://m.uber.com/looking?" + params;
+}
+
+function cabProviders(from, to) {
+  return [
+    ["Uber", "Pickup and drop-off pins sent", "Open booking", uberLink(from, to)],
+    ["Ola", "Enter trip details in Ola", "Open booking", "https://book.olacabs.com/"],
+    ["Rapido", "Choose Cab in the rider app", "Open Rapido", "https://www.rapido.bike/"],
+    ["Namma Yatri", "Choose Cab in the rider app", "Open Namma Yatri", "https://www.nammayatri.in/"]
+  ];
+}
+
 function renderCrossing(id, title, message) {
   const note = el(id);
   note.hidden = !message;
@@ -204,31 +227,11 @@ function renderTicket() {
   el("metro-ticket").setAttribute("aria-label", "Open metro trip from " + stopName(pair[0]) + " to " + stopName(pair[1]));
 }
 
-function uberLink(from, to) {
-  const location = key => ({
-    latitude: mapPoints[key].ll[0],
-    longitude: mapPoints[key].ll[1],
-    addressLine1: mapPoints[key].name,
-    addressLine2: "Bengaluru, Karnataka"
-  });
-  const params = new URLSearchParams({
-    pickup: JSON.stringify(location(from)),
-    "drop[0]": JSON.stringify(location(to))
-  });
-  return "https://m.uber.com/looking?" + params;
-}
-
 function renderCabProviders() {
   const pairs = { full: ["start", "mall"], short: ["krPuram", "mall"], return: ["mall", "start"] };
   const [from, to] = pairs[el("cab-trip").value];
   renderCrossing("cab-crossing", "KR Puram cab pickup", from === "krPuram" ? krPuramPickup : "");
-  const providers = [
-    ["Uber", "Pickup and drop-off pins sent", "Open booking", uberLink(from, to)],
-    ["Ola", "Enter trip details in Ola", "Open booking", "https://book.olacabs.com/"],
-    ["Rapido", "Choose Cab in the rider app", "Open Rapido", "https://www.rapido.bike/"],
-    ["Namma Yatri", "Choose Cab in the rider app", "Open Namma Yatri", "https://www.nammayatri.in/"]
-  ];
-  el("cab-providers").innerHTML = providers.map(([name, detail, action, url]) => `
+  el("cab-providers").innerHTML = cabProviders(from, to).map(([name, detail, action, url]) => `
     <div class="provider">
       <div><strong>${name}</strong><small>${detail}</small></div>
       <a class="secondary-action" href="${url}" target="_blank" rel="noopener" aria-label="${action} for ${name}">${action} ${arrow}</a>

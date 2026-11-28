@@ -77,3 +77,39 @@ test('Return navigation retains its direction', () => {
   assert.match(ask('next').text, /Challaghatta/);
   assert.match(ask('which bus?').text, /Banashankari/);
 });
+
+for (const phrase of [
+  'I am asking about cab end to end', 'cab pricings', 'direct cab',
+  'What does a taxi cost to Phoenix?', 'end-to-end cab prices', 'high comfort',
+  'How much does Uber charge?', 'I meant door to door taxi'
+]) {
+  test(phrase, () => {
+    const reply = start()(phrase);
+    assert.match(reply.text, /BTM 3rd Cross to Phoenix Marketcity.*demo estimate of ₹260–480 one way for the whole car/);
+    const link = new URL(reply.links[0][1]);
+    assert.equal(JSON.parse(link.searchParams.get('pickup')).addressLine1, 'BTM 3rd Cross');
+    assert.equal(JSON.parse(link.searchParams.get('drop[0]')).addressLine1, 'Phoenix Marketcity');
+  });
+}
+test('Cab pricing follow-ups keep the whole ride and reverse the return quote pins', () => {
+  const ask = start();
+  ask('I am asking about cab end to end');
+  assert.match(ask('what are the charges?').text, /₹260–480.*whole car/);
+  const reverse = ask('and on the way back how much?');
+  assert.match(reverse.text, /Phoenix Marketcity to BTM 3rd Cross/);
+  assert.match(reverse.text, /outbound ride only/);
+  assert.equal(JSON.parse(new URL(reverse.links[0][1]).searchParams.get('pickup')).addressLine1, 'Phoenix Marketcity');
+  assert.match(ask('current price?').text, /return quote/);
+});
+test('Short cab quote uses KR Puram and excludes the full ride estimate', () => {
+  const reply = start()('What is the price of a short cab from KR Puram?');
+  assert.match(reply.text, /no separate fare/);
+  assert.doesNotMatch(reply.text, /260|480/);
+  assert.match(JSON.parse(new URL(reply.links[0][1]).searchParams.get('pickup')).addressLine1, /KR Puram/);
+});
+test('Provider-specific fare follow-up stays on the return ride', () => {
+  const ask = start();
+  ask('return cab price');
+  assert.match(ask('what about Ola pricing?').text, /Phoenix Marketcity to BTM/);
+  assert.match(ask('Ola price from BTM to Phoenix?').text, /BTM 3rd Cross to Phoenix/);
+});
