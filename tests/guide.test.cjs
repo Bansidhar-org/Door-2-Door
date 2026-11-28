@@ -8,7 +8,7 @@ const load = name => fs.readFileSync(path.join(__dirname, '..', name), 'utf8');
 const sandbox = vm.createContext({ URLSearchParams, document: {
   getElementById: () => ({}), querySelectorAll: () => []
 }});
-for (const file of ['route-data.js', 'trip-guide.js', 'route-assistant.js']) {
+for (const file of ['route-data.js', 'trip-planning.js', 'trip-guide.js', 'route-assistant.js']) {
   vm.runInContext(load(file), sandbox);
 }
 // Use production route ranking and Maps helpers without starting the page.
@@ -113,3 +113,61 @@ test('Provider-specific fare follow-up stays on the return ride', () => {
   assert.match(ask('what about Ola pricing?').text, /Phoenix Marketcity to BTM/);
   assert.match(ask('Ola price from BTM to Phoenix?').text, /BTM 3rd Cross to Phoenix/);
 });
+
+for (const [id, question, expected, excluded] of [
+  ['metro-cab', 'what is the minimum time needed', /minimum 72 minutes/, /84 minutes|₹/],
+  ['metro-cab', 'what is the maximum time needed', /maximum 84 minutes/, /72 minutes|₹/],
+  ['metro-cab', 'how long at worst?', /maximum 84 minutes/, /72 minutes/],
+  ['metro-cab', 'what is the minimum and maximum time?', /minimum 72 minutes, maximum 84 minutes/],
+  ['metro-cab', 'maximum waiting time', /maximum 23 minutes/],
+  ['metro-cab', 'does that time include walking and waiting?', /12 minutes walking.*11–23 min waiting.*49 minutes riding/],
+  ['metro-cab', 'when should I leave to arrive by 3 pm?', /leave by about 1:36 pm/],
+  ['metro-cab', 'when will I reach if I leave at 14:30?', /3:42 pm to 3:54 pm/],
+  ['metro-cab', 'can I make it in one hour?', /shorter than the fastest estimate/],
+  ['metro-cab', 'can I reach within 80 minutes?', /possible at the faster end/],
+  ['metro-cab', 'can I reach within 90 minutes?', /fits that time budget/],
+  ['metro-cab', 'when should I leave to arrive by 12:15 am?', /10:51 pm the previous day/],
+  ['metro-cab', 'need to arrive by 3', /What clock time/],
+  ['metro-cab', 'need to arrive by 13:88', /valid local time/],
+  ['metro-walk', 'maximum time?', /no measured door-to-door time/],
+  ['midday-metro', 'minimum time needed', /minimum 60 minutes/],
+  ['midday-metro', 'maximum time on the way back?', /maximum 120 minutes/],
+  ['cab', 'maximum time for my return cab?', /no measured door-to-door time/, /120 minutes/],
+  ['cab', 'can three people split the cab fare?', /₹86.67–160 each/],
+  ['midday-metro', 'how much for two adults?', /₹90–110 total/],
+  ['metro-cab', 'can two people split the fare?', /Split only the cab leg/],
+  ['bus', 'can I pay for the bus with UPI?', /Ask the conductor/],
+  ['cab', 'does the cab take cash?', /provider’s checkout/],
+  ['metro-walk', 'which metro station is closest to Phoenix mall?', /get off at Singayyanapalya/],
+  ['metro-walk', 'where do I start?', /Walk to BTM Layout Metro/],
+  ['bus', 'which option has the least walking?', /Cab end to end.*3 minutes on foot/],
+  ['cab', 'which route is cheapest?', /BMTC bus.*₹/],
+  ['bus', 'what if I have a suitcase?', /Confirm luggage space/],
+  ['bus', 'what about rush hour traffic?', /Traffic and the bus arrival time/]
+]) test(id + ': ' + question, () => {
+  const result = start(id)(question);
+  assert.match(result.text, expected);
+  if (excluded) assert.doesNotMatch(result.text, excluded);
+});
+
+test('Follow-up bound uses the requested window and same measure', () => {
+  const ask = start('metro-cab');
+  assert.match(ask('minimum wait on a weekday morning?').text, /minimum 14 minutes/);
+  assert.match(ask('and the maximum?').text, /maximum 26 minutes/);
+});
+
+test('Unmeasured return on metro and short cab stays unmeasured', () => {
+  const ask = start('metro-cab');
+  assert.ok(ask('maximum time on the way back?').text.includes("no measured door-to-door time for Metro + short cab (return)"));
+  assert.match(ask('and minimum?').text, /no measured/);
+});
+
+for (const [question, expected] of [
+  ['Is ₹50 enough?', /may fit.*₹45–55 per person/],
+  ['I only have 30 rupees', /below the low estimate/],
+  ['my budget is ₹70', /fits your budget/],
+  ['I missed my bus', /500-A or 500-L.*BTM Layout 16th Main/]
+]) test(question, () => assert.match(start()(question).text, expected));
+
+test('Explicit bus plus metro overrides the previously selected cab', () => assert.match(start('cab')('maximum time for bus plus metro?').text, /maximum 75 minutes/));
+test('Typical time is labelled as a midpoint', () => assert.match(start('metro-cab')('average time?').text, /midpoint.*78 minutes/));

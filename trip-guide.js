@@ -69,6 +69,14 @@ function createTripGuide(getContext, chooseRoute) {
     const fromBTM = !back && !afterBus && rail && !bus && (btm || /metro first|rail first|starting by metro|metro only|all metro|near (?:home|3rd cross)|from (?:home|3rd cross)|yellow line/.test(q));
     const fromRailTransfer = /rv road|majestic|madavara|green line/.test(q);
     const specific = routeNamedIn(q, routes);
+    // A question about the return estimate need not change the active outbound itinerary.
+    const priorReturn = last?.planning?.returning && last.planning.routeId === routeId;
+    const returnFollowUp = priorReturn && /^(?:and |what about |and what about )?(?:the )?(?:max(?:imum)?|min(?:imum)?)(?: time| wait| fare)?$/.test(q);
+    if (back || returnFollowUp) {
+      const returnContext = specific ? {...context, route:specific} : context;
+      const planned = planningAnswer(q, returnContext, true, last);
+      if (planned) { last = planned; return last; }
+    }
     const basicBus = bus && btm && !specific;
     let nextId;
     if (back) {
@@ -115,6 +123,8 @@ function createTripGuide(getContext, chooseRoute) {
         const i = Math.min(legs.length - 1, Math.max(0, step + (next ? 1 : previous ? -1 : 0)));
         return legReply(i, "Step " + (i + 1) + " of " + legs.length + ". ");
       }
+      const planning = planningAnswer(pattern, context, returning, last);
+      if (planning) return planning;
       if (/from (?:the )?metro/.test(pattern) && /mall|phoenix/.test(pattern) && !returning) return routeAnswer(part, context);
       const station = /majestic|rv road|station|rail|metro|train|line|platform/.test(pattern);
       const platform = /platform/.test(pattern);

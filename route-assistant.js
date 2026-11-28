@@ -3,6 +3,7 @@
 function routeNamedIn(question, options) {
   const byId = id => options.find(route => route.id === id);
   if (/silk board feeder|\bv\s*[- ]?mf[- ]?1c\b|\bfeeder\b/.test(question)) return byId("bus-metro");
+  if (/\bbus\s*(?:\+|and|then|to|plus|followed by)\s*(?:the )?metro\b|\bbmtc bus metro\b/.test(question)) return byId(middayRoute.id);
   if (/metro.{0,12}(?:cab|taxi)|short (?:cab|taxi)|last mile (?:cab|taxi)|(?:cab|taxi) from kr puram|kr puram to (?:the )?(?:mall|phoenix).{0,20}(?:cab|taxi)|rail.{0,12}cab/.test(question)) return byId("metro-cab");
   if (/metro only|only (?:by )?metro|metro.{0,9}walk|all metro/.test(question)) return byId("metro-walk");
   if (/cab.?only|direct cab|cab end to end|\buber\b|\bola\b|\brapido\b|namma yatri|\b(?:cabs?|taxis?)\b|high comfort/.test(question)) return byId("cab");
